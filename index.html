@@ -24,25 +24,41 @@ a{color:var(--accent)}
 table{border-collapse:collapse;width:100%;font-size:15px}
 td{padding:8px 0;border-bottom:1px solid var(--line);vertical-align:top}
 td:first-child{color:var(--dim);width:42%;padding-right:12px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin:22px 0 6px}
+.btn{display:inline-block;padding:12px 20px;border-radius:10px;font-weight:600;text-decoration:none;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.btn.go{background:var(--accent);border-color:var(--accent);color:#fff}
+.small{font-size:14px;color:var(--dim)}
 footer{margin-top:48px;color:var(--dim);font-size:14px;border-top:1px solid var(--line);padding-top:16px}
 </style>
 </head>
 <body>
 <main>
-<span class="badge">In private testing &middot; public launch planned for 2027</span>
+<span class="badge">Early access is open &middot; full launch planned for 2027</span>
 <h1>Embryo-Zero</h1>
 <p class="lead">One app for social video, free live TV, learning and creative tools, running on our own AI and our own small data center in Lakeland, Florida.</p>
+<div class="cta">
+  <a class="btn go" href="https://app.embryo-zero.com/beta/">Open the web app</a>
+  <a class="btn" href="download/EmbryoZero.apk" download>Download for Android</a>
+</div>
+<p class="small">Free. Sign in with your email and a 6-digit code; no password. You must be 14 or older.
+Google Play version coming soon. Until then the Android app installs from this page: your phone asks you to allow
+installs from your browser the first time. File SHA-256: <code id="sha">3948db1199af17e72bcbb65bafb7654c37e48ff1dd0a1604c37038306bd38f16</code>.</p>
 
 <h2>What's in the app</h2>
 <div class="grid">
-  <div class="card"><b>Social &amp; Live</b><span>Posts, video, live streams and a local marketplace.</span></div>
+  <div class="card"><b>Chat with our AI</b><span>Ask questions and get help from Embryo-Zero's own models.</span></div>
+  <div class="card"><b>Social</b><span>Posts, videos and messages with other members.</span></div>
   <div class="card"><b>Embryo TV</b><span>A free live TV guide with our own public-domain channels and official partner streams.</span></div>
   <div class="card"><b>Embryo Academy</b><span>Free courses, exams and digital badges.</span></div>
-  <div class="card"><b>Create</b><span>Music Maker, a full music studio, Movie Maker and Game Maker.</span></div>
+  <div class="card"><b>Create</b><span>Music Maker, a full music studio, Movie Maker, Game Maker, paint, photo and PDF tools.</span></div>
+  <div class="card"><b>Play &amp; listen</b><span>Games, radio, Embryo FM stories and videos.</span></div>
 </div>
 
 <h2>Our own AI and hardware</h2>
 <p>Embryo-Zero's AI models are trained on a cluster of computers we run ourselves. We also design our own compute boards to grow it.</p>
+
+<h2>Rules and privacy</h2>
+<p><a href="https://app.embryo-zero.com/social/policies">Terms, privacy, copyright and child safety</a></p>
 
 <h2>Contact</h2>
 <table>
