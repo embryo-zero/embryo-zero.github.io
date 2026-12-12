@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Downloads - Embryo-Zero</title>
+<meta name="description" content="Free downloads of Embryo-Zero's own builds of open-source programs and tools for Linux, with links to all source code.">
+<style>
+:root{--bg:#f7f7f4;--card:#ffffff;--ink:#16181d;--dim:#5b6070;--line:#e2e2dc;--accent:#2f6fd6}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#171b23;--ink:#eceef3;--dim:#9aa1b2;--line:#262c38;--accent:#7aa7ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:40px 16px 64px}
+h1{font-size:36px;line-height:1.15;margin:0 0 8px;letter-spacing:-.5px}
+h2{font-size:21px;margin:34px 0 6px}
+p{margin:0 0 12px}
+a{color:var(--accent)}
+.lead{font-size:19px;color:var(--dim);max-width:720px}
+.small{font-size:14px;color:var(--dim)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 4px}
+.bar input,.bar select{font:inherit;font-size:15px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.bar input{flex:1;min-width:220px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px;margin-top:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.card b{font-size:17px}
+.card .what{color:var(--dim);font-size:15px}
+.card .meta{font-size:13px;color:var(--dim)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:6px}
+.btn{display:inline-block;padding:7px 13px;border-radius:9px;font-size:14px;font-weight:600;text-decoration:none;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.btn.go{background:var(--accent);border-color:var(--accent);color:#fff}
+details{font-size:13px;color:var(--dim)}
+code{font-size:12px;word-break:break-all}
+.note{font-size:13px;color:var(--dim)}
+footer{margin-top:48px;color:var(--dim);font-size:14px;border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+<main>
+<p class="small"><a href="./">&larr; Embryo-Zero home</a></p>
+<h1>Downloads</h1>
+<p class="lead">Programs and tools we have made from open-source projects that can't run inside the phone and web app.
+They are free. Each one keeps its original licence, and the full source code of our version is on GitHub.</p>
+<p class="small">Ready-made downloads are for Linux on 64-bit PCs (x86-64), built on Ubuntu 26.04. Everything else is
+source code you can build yourself. Tools that need our Security Check (export-controlled engineering, security testing
+and medical software) are not listed here: they are offered inside the app after the check. The Embryo Coin desktop wallet
+will be added here when the real EBA network starts.</p>
+<div class="bar">
+  <input id="q" type="search" placeholder="Search, for example &quot;CAD&quot;, &quot;database&quot; or &quot;GPL&quot;" aria-label="Search">
+  <select id="area" aria-label="Group"><option value="">All groups</option></select>
+</div>
+<p class="small" id="count"></p>
+<h2 id="h-desktop">Desktop programs</h2>
+<p class="small">Download, unpack into <code>~/.local/share/embryo-zero/programs/</code> and run the program in its <code>bin</code> folder,
+or let the Embryo-Zero Desktop app do it for you.</p>
+<div class="grid" id="desktop"></div>
+<h2 id="h-tool">Tools for servers, developers and engineers</h2>
+<p class="small">Unpack into <code>/opt/embryo-zero</code> (the paths are built in). Each download has an INSTALL-EMBRYO.txt that lists the
+system packages it needs.</p>
+<div class="grid" id="tool"></div>
+<h2 id="h-source">Source code</h2>
+<p class="small">Our versions of these projects, ready for you to build. Ready-made downloads for more of them are on the way.</p>
+<div class="grid" id="source"></div>
+<footer>
+<p>Each program is based on an open-source project and remains under that project's licence; the original authors are
+credited in each download (LEGAL.md and EMBRYO.md) and in our GitHub repositories. "Based on" names are used only to say
+where our version comes from; they do not mean those projects endorse us.</p>
+<p>Check a download: <code>sha256sum &lt;file&gt;</code> must match the SHA-256 shown under "File details".
+Questions: <a href="mailto:support@embryo-zero.com">support@embryo-zero.com</a>. Licence questions or a request for source code:
+<a href="mailto:info@embryo-zero.com">info@embryo-zero.com</a>.</p>
+<p>&copy; Embryo Zero Backyard Data Center Corporation, Lakeland, Florida.</p>
+</footer>
+</main>
+<script>
+const LIVE = "https://downloads.embryo-zero.com/catalog.json";
+const AREA = {apps:"Apps",office:"Office",chips:"Chip design",eng:"Engineering",design:"Design",store:"Data storage",dev:"Developer",
+  live:"Live video",operate:"Operations",ai:"AI",search:"Search",collect:"Data collection",network:"Network",make:"Making",move:"Data moving",
+  analyze:"Analytics",compute:"Compute",science:"Science",create:"Creative",provision:"Servers",secure:"Security",protect:"Protection",
+  business:"Business",router:"Boards",more:"More",dc:"Data center",data:"Data",parts:"Parts"};
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safe = u => /^https:\/\//.test(u || "") ? esc(u) : "#";
+const mb = b => b >= 1<<30 ? (b/(1<<30)).toFixed(1)+" GB" : Math.max(1, Math.round(b/(1<<20)))+" MB";
+let items = [];
+function card(i){
+  const dl = i.url ? `<a class="btn go" href="${safe(i.url)}">Download (${mb(i.bytes)})</a>` : "";
+  const det = i.url ? `<details><summary>File details</summary>${esc(i.file)}<br>SHA-256: <code>${esc(i.sha256)}</code>${i.install ? "<br>Install: <code>"+esc(i.install)+"</code>" : ""}${(i.needs||[]).length ? "<br>Needs: "+esc(i.needs.join(" ")) : ""}${i.java ? "<br>Needs Java 21 or newer." : ""}</details>` : (i.note ? `<span class="note">${esc(i.note)}</span>` : "");
+  const up = i.upstream ? `<a href="${safe(i.upstream)}" rel="noopener">${esc(i.based_on || "original")}</a>` : esc(i.based_on);
+  return `<div class="card"><b>${esc(i.name)}</b><span class="what">${esc(i.what)}</span>
+    <span class="meta">Based on ${up}${i.license ? " &middot; "+esc(i.license) : ""}</span>${det}
+    <div class="row">${dl}<a class="btn" href="${safe(i.source)}" rel="noopener">Source code</a></div></div>`;
+}
+function draw(){
+  const q = document.getElementById("q").value.toLowerCase().trim(), a = document.getElementById("area").value;
+  const hit = i => (!a || i.area === a) && (!q || [i.name,i.what,i.based_on,i.license].join(" ").toLowerCase().includes(q));
+  let n = 0;
+  for (const k of ["desktop","tool","source"]) {
+    const list = items.filter(i => i.kind === k && hit(i)); n += list.length;
+    document.getElementById(k).innerHTML = list.map(card).join("");
+    document.getElementById("h-"+k).style.display = list.length ? "" : "none";
+    document.getElementById(k).previousElementSibling.style.display = list.length ? "" : "none";
+  }
+  document.getElementById("count").textContent = n + " of " + items.length + " shown";
+}
+function start(d){
+  items = d.items || [];
+  const sel = document.getElementById("area");
+  [...new Set(items.map(i => i.area))].sort((x,y)=>(AREA[x]||x).localeCompare(AREA[y]||y)).forEach(k => sel.add(new Option(AREA[k] || k, k)));
+  draw();
+}
+document.getElementById("q").addEventListener("input", draw);
+document.getElementById("area").addEventListener("change", draw);
+fetch(LIVE, {cache:"no-cache"}).then(r => r.ok ? r.json() : Promise.reject()).catch(() => fetch("downloads.json").then(r => r.json())).then(start)
+  .catch(() => { document.getElementById("count").textContent = "The list could not be loaded right now. Please try again later."; });
+</script>
+</body>
+</html>
