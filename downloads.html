@@ -82,7 +82,7 @@ const mb = b => b >= 1<<30 ? (b/(1<<30)).toFixed(1)+" GB" : Math.max(1, Math.rou
 let items = [];
 function card(i){
   const dl = i.url ? `<a class="btn go" href="${safe(i.url)}">Download (${mb(i.bytes)})</a>` : "";
-  const det = i.url ? `<details><summary>File details</summary>${esc(i.file)}<br>SHA-256: <code>${esc(i.sha256)}</code>${i.install ? "<br>Install: <code>"+esc(i.install)+"</code>" : ""}${(i.needs||[]).length ? "<br>Needs: "+esc(i.needs.join(" ")) : ""}${i.java ? "<br>Needs Java 21 or newer." : ""}</details>` : (i.note ? `<span class="note">${esc(i.note)}</span>` : "");
+  const det = i.url ? `<details><summary>File details</summary>${esc(i.file)}<br>SHA-256: <code>${esc(i.sha256)}</code>${i.install ? "<br>Install: <code>"+esc(i.install)+"</code>" : ""}${(i.needs||[]).length ? "<br>Needs: "+esc(i.needs.join(" ")) : ""}${i.java ? "<br>Needs Java 21 or newer." : ""}${i.note ? "<br>Note: "+esc(i.note) : ""}</details>` : (i.note ? `<span class="note">${esc(i.note)}</span>` : "");
   const up = i.upstream ? `<a href="${safe(i.upstream)}" rel="noopener">${esc(i.based_on || "original")}</a>` : esc(i.based_on);
   return `<div class="card"><b>${esc(i.name)}</b><span class="what">${esc(i.what)}</span>
     <span class="meta">Based on ${up}${i.license ? " &middot; "+esc(i.license) : ""}</span>${det}
