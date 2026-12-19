@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install Linux on a PC with no screen (Dell Wyse 5010 example) - Embryo-Zero</title>
+<meta name="description" content="How we installed Ubuntu Server on a Dell Wyse 5010 thin client with no monitor, no keyboard work and no USB boot, using a network install we could follow step by step from another computer.">
+<style>
+:root{--bg:#f7f7f4;--card:#ffffff;--ink:#16181d;--dim:#5b6070;--line:#e2e2dc;--accent:#2f6fd6;--code:#f0f0ea}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#171b23;--ink:#eceef3;--dim:#9aa1b2;--line:#262c38;--accent:#7aa7ff;--code:#1d222c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:820px;margin:0 auto;padding:40px 16px 64px}
+h1{font-size:34px;line-height:1.15;margin:0 0 8px;letter-spacing:-.5px}
+h2{font-size:22px;margin:36px 0 8px}
+h3{font-size:18px;margin:22px 0 6px}
+p,li{margin:0 0 10px}
+a{color:var(--accent)}
+.lead{font-size:19px;color:var(--dim)}
+.small{font-size:14px;color:var(--dim)}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow-x:auto;font-size:13.5px;line-height:1.5}
+code{font-size:.92em}
+.tip{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:10px 14px;margin:14px 0}
+.warn{border-left-color:#d6762f}
+footer{margin-top:48px;color:var(--dim);font-size:14px;border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+<main>
+<p class="small"><a href="../">&larr; Embryo-Zero home</a></p>
+<h1>Install Linux on a PC with no screen</h1>
+<p class="lead">How we put Ubuntu Server on a Dell Wyse 5010 thin client without ever connecting a monitor, and watched every step of the install from another computer.</p>
+<p class="small">Embryo-Zero, December 18, 2026. Free to share. Tested on a Dell Wyse 5010 (AMD G-T48E, 8 GB SATA flash) with Ubuntu Server 26.04.1.</p>
+
+<h2>The problem</h2>
+<p>We bought a used Dell Wyse 5010 to run web crawlers for our small home data center. The listing showed an HDMI port. The box only has DisplayPort and DVI, and we had no screen that fits. It also would not boot from our USB stick. So we had a computer we could not see and could not boot from a drive.</p>
+<p>The answer was to install over the network, with the install answers served by a computer we already had, and to make the installer <b>report each step back over the network</b>, so we could follow it blind.</p>
+
+<h2>What you need</h2>
+<ul>
+<li>The headless PC (any 64-bit PC with network boot, "PXE", works; we used the Wyse 5010).</li>
+<li>One Linux computer on the same home network that stays on (we call it "the server" below).</li>
+<li>The official <a href="https://ubuntu.com/download/server">Ubuntu Server ISO</a>. Check its SHA-256 against Ubuntu's list before using it.</li>
+<li>Packages on the server: <code>dnsmasq</code>, <code>pxelinux</code>, <code>syslinux-common</code>, an NFS server, and Python 3.</li>
+</ul>
+<div class="tip">Your home router keeps handing out addresses as usual. The server only adds the network-boot part ("proxy DHCP"), and only for the one machine you name, so nothing else on your network changes.</div>
+
+<h2>Step 1: Find the PC's network (MAC) address</h2>
+<p>Plug the PC into your network and turn it on. Its own system will ask the router for an address. Look in your router's device list, or on the server run <code>ip neigh</code>, for a new entry. Dell Wyse MAC addresses start with <code>00:80:64</code>.</p>
+
+<h2>Step 2: Put the installer where the network can reach it</h2>
+<pre>mkdir -p /srv/netinstall/iso /srv/tftp
+sudo mount -o loop ubuntu-26.04.1-live-server-amd64.iso /mnt
+cp -a /mnt/. /srv/netinstall/iso/ &amp;&amp; sudo umount /mnt
+# share it read-only over NFS (add to /etc/exports, then: sudo exportfs -ra)
+/srv/netinstall/iso  192.168.1.0/24(ro,no_subtree_check)</pre>
+<p>Copy the boot loader and the installer's kernel into the TFTP folder:</p>
+<pre>cp /usr/lib/PXELINUX/pxelinux.0 /usr/lib/syslinux/modules/bios/ldlinux.c32 /srv/tftp/
+cp /srv/netinstall/iso/casper/vmlinuz /srv/netinstall/iso/casper/initrd /srv/tftp/
+mkdir -p /srv/tftp/pxelinux.cfg
+sudo chown -R nobody /srv/tftp      # dnsmasq's "tftp-secure" only sends files it owns</pre>
+<div class="tip warn"><b>Use PXELINUX, not GRUB, for older machines.</b> GRUB's network loader downloaded fine and then froze on the Wyse 5010's network-boot firmware. PXELINUX worked on the first try.</div>
+
+<h2>Step 3: The boot menu entry</h2>
+<p><code>/srv/tftp/pxelinux.cfg/default</code> (replace <code>SERVER</code> with your server's address):</p>
+<pre>DEFAULT install
+PROMPT 0
+TIMEOUT 30
+LABEL install
+  KERNEL vmlinuz
+  INITRD initrd
+  APPEND ip=dhcp ds=nocloud;s=http://SERVER:9190/seed/ boot=casper netboot=nfs nfsroot=SERVER:/srv/netinstall/iso autoinstall ---</pre>
+<p><code>ds=nocloud;s=...</code> tells the installer to fetch its answers over HTTP. <code>autoinstall</code> tells it not to ask any questions.</p>
+<div class="tip warn"><b>Serve the answers over HTTP.</b> Our first try put the answer file inside the shared installer folder. The installer never picked it up, sat waiting for about an hour, and we had no way to see why. Fetching the answers from a small web service fixed it.</div>
+
+<h2>Step 4: Network boot for that one PC only</h2>
+<p><code>/etc/dnsmasq-netinstall.conf</code> (replace the MAC, interface name and network):</p>
+<pre>port=0                      # no DNS
+interface=eno1
+bind-interfaces
+log-dhcp
+dhcp-range=192.168.1.0,proxy        # the router still hands out addresses
+dhcp-mac=set:mynode,00:80:64:aa:bb:cc
+dhcp-ignore=tag:!mynode              # answer nobody else
+pxe-prompt="Network install",1
+pxe-service=tag:mynode,x86PC,"Network install",pxelinux
+enable-tftp
+tftp-root=/srv/tftp
+tftp-secure</pre>
+<pre>sudo systemd-run --unit netinstall dnsmasq -k -C /etc/dnsmasq-netinstall.conf
+# stop it when you are done:  sudo systemctl stop netinstall</pre>
+<div class="tip warn"><b>Firewall gotcha.</b> A PC asking to network-boot has no address yet, so its request comes from <code>0.0.0.0</code>. Our firewall dropped it silently. With nftables we added: <code>iifname "eno1" ip saddr 0.0.0.0 udp sport 68 udp dport { 67, 4011 } accept</code>. Also allow UDP 69 (TFTP), NFS, and TCP 9190 from your home network.</div>
+
+<h2>Step 5: The install answers, with progress reports</h2>
+<p>Create <code>seed/user-data</code> and an empty-ish <code>seed/meta-data</code> (one line: <code>instance-id: netinstall</code>). The important part is <code>reporting</code>: the installer sends every step to your server.</p>
+<pre>#cloud-config
+autoinstall:
+  version: 1
+  interactive-sections: []
+  locale: en_US.UTF-8
+  keyboard: {layout: us}
+  timezone: America/New_York
+  refresh-installer: {update: false}
+  reporting:
+    me:
+      type: webhook
+      endpoint: http://SERVER:9190/report
+  early-commands:
+    - curl -fsS -m 20 -o /run/pick_disk.sh http://SERVER:9190/files/pick_disk.sh &amp;&amp; sh /run/pick_disk.sh
+  network:
+    version: 2
+    ethernets:
+      lan: {match: {name: "e*"}, dhcp4: true, optional: true}
+  storage:
+    layout: {name: direct, match: {path: __DISK__}}
+  identity:
+    hostname: new-node
+    username: YOURNAME
+    password: "PASTE A HASH FROM: openssl passwd -6"
+  ssh:
+    install-server: true
+    allow-pw: false
+    authorized-keys:
+      - "ssh-ed25519 AAAA... your public key"
+  packages: [curl, avahi-daemon]
+  shutdown: reboot</pre>
+<p>Log in later with your SSH key, so you never need a screen or a typed password.</p>
+
+<h2>Step 6: Pick the disk safely</h2>
+<p>An automatic install erases a disk, so choose it carefully. Our <code>pick_disk.sh</code> (run by the installer before anything is erased) skips USB drives and anything under 7 GB, <b>powers off instead</b> if a disk looks like it belongs to one of our existing machines, picks the largest remaining disk, and reports what it saw:</p>
+<pre>#!/bin/sh
+LOG=/run/pick.log; exec &gt;&gt;$LOG 2&gt;&amp;1
+report() { curl -fsS -m 10 -H "Content-Type: application/json" \
+  --data "$(python3 -c 'import json,sys;print(json.dumps({"event_type":"pick_disk","name":"pick_disk","description":sys.stdin.read()[-1800:]}))' &lt; $LOG)" \
+  http://SERVER:9190/report || true; }
+lsblk -dbo NAME,SIZE,TRAN,RM,TYPE,MODEL | grep -v " loop"
+best=""; bestsize=0
+for d in $(lsblk -dnpo NAME,TYPE | awk '$2=="disk"{print $1}'); do
+  tran=$(lsblk -dno TRAN $d); rm=$(lsblk -dno RM $d); size=$(lsblk -dbno SIZE $d)
+  [ "$tran" = "usb" ] &amp;&amp; { echo "skip $d usb"; continue; }
+  [ "$rm" = "1" ] &amp;&amp; { echo "skip $d removable"; continue; }
+  [ "$size" -lt 7000000000 ] &amp;&amp; { echo "skip $d small"; continue; }
+  for p in $(lsblk -lnpo NAME $d | tail -n +2); do
+    mkdir -p /run/chk
+    if mount -o ro $p /run/chk 2&gt;/dev/null; then
+      # change this test to something only your real machines have
+      if [ -e /run/chk/home/YOURNAME ]; then
+        echo "REFUSE: $d belongs to an existing machine"; umount /run/chk; report; poweroff -f; fi
+      umount /run/chk
+    fi
+  done
+  [ "$size" -gt "$bestsize" ] &amp;&amp; { best=$d; bestsize=$size; }
+done
+[ -z "$best" ] &amp;&amp; { echo "no usable disk"; report; sleep 5; poweroff -f; }
+echo "install on $best"; sed -i "s#__DISK__#$best#" /autoinstall.yaml; report</pre>
+<div class="tip"><b>Wyse 5010 note:</b> its built-in storage shows up as <code>sda 8GB SATA Flash</code>, so it counts as an internal disk. 8 GB is enough for Ubuntu Server; keep big data on another drive.</div>
+<div class="tip warn"><b>Mind your own safety check.</b> If an install stops halfway and you start over, the disk now holds a half-made system. Our first version of the check mistook that for one of our real machines and powered off every time. Decide how a "made by this installer" disk is recognised (we look for our own marker file and hostname) and allow reinstalling those on purpose.</div>
+
+<h2>Step 7: A tiny web service for the answers and the reports</h2>
+<p>Run this on the server (Python 3, no extra packages). It serves <code>seed/</code> and <code>files/</code>, and writes every progress report to <code>install_report.jsonl</code>. It only answers your home network.</p>
+<pre>import json, os, time, ipaddress
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+BASE = "/srv/netinstall"; LAN = ipaddress.ip_network("192.168.1.0/24")
+class H(BaseHTTPRequestHandler):
+    def lan(self):
+        ok = ipaddress.ip_address(self.client_address[0]) in LAN
+        if not ok: self.send_response(403); self.end_headers()
+        return ok
+    def reply(self, code, body=b""):
+        self.send_response(code); self.send_header("Content-Length", str(len(body)))
+        self.end_headers(); self.wfile.write(body)
+    def do_GET(self):
+        if not self.lan(): return
+        parts = self.path.split("?")[0].strip("/").split("/")
+        if len(parts) == 2 and parts[0] in ("seed", "files"):
+            if parts == ["seed", "vendor-data"]: return self.reply(200)
+            p = os.path.join(BASE, parts[0], os.path.basename(parts[1]))
+            if os.path.isfile(p): return self.reply(200, open(p, "rb").read())
+        self.reply(404)
+    def do_POST(self):
+        if not self.lan(): return
+        raw = self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 65536))
+        try: ev = json.loads(raw)
+        except Exception: ev = {}
+        with open(BASE + "/install_report.jsonl", "a") as f:
+            f.write(json.dumps({"time": time.strftime("%F %T"), "from": self.client_address[0],
+                "event": ev.get("event_type"), "name": ev.get("name"),
+                "result": ev.get("result"), "desc": str(ev.get("description", ""))[:4000]}) + "\n")
+        self.reply(200, b"ok\n")
+    def log_message(self, *a): pass
+ThreadingHTTPServer(("0.0.0.0", 9190), H).serve_forever()</pre>
+<p>Watch the install live with <code>tail -f /srv/netinstall/install_report.jsonl</code>. You will see the disk report, then steps like <code>installing-kernel</code>, <code>install-grub</code> and each package, and any step that fails, with its error.</p>
+
+<h2>Step 8: Start the network boot on the Wyse 5010</h2>
+<ol>
+<li>Turn it off (hold the power button).</li>
+<li>Turn it on and <b>hold the P key</b>. On the Wyse 5010 the boot menu is P, not F12.</li>
+<li>With no screen: press <b>Down once</b>, then <b>Enter</b>. On our unit that picks network boot. (Other models differ; on many PCs it is F12 and the network entry sits elsewhere in the list.)</li>
+<li>Within a minute the server's log should show the PC asking for <code>pxelinux.0</code>, then <code>vmlinuz</code> and <code>initrd</code>. Your report file then shows the answers being fetched and the install starting.</li>
+</ol>
+<p>Ours took about 30 minutes from network boot to reboot (most of it downloading security updates), on the Wyse's slow flash. When it is done it restarts into the new system, and you log in with <code>ssh YOURNAME@new-node.local</code> using your key.</p>
+
+<h2>Step 9: If it never comes back after the install</h2>
+<p>Ours finished installing, restarted, and then never showed up on the network. The reason: the Wyse 5010 tries network boot first, and when nothing answers it simply stops; it does not move on to its own flash. The fix is to keep the network boot running and have it tell that one machine "start from your own disk". PXELINUX looks for a file named after the machine's MAC address first, so add <code>/srv/tftp/pxelinux.cfg/01-00-80-64-aa-bb-cc</code> (your MAC, lower case, with dashes):</p>
+<pre>DEFAULT local
+PROMPT 0
+TIMEOUT 10
+LABEL local
+  COM32 chain.c32
+  APPEND hd0</pre>
+<p>Copy <code>chain.c32</code>, <code>libcom32.c32</code> and <code>libutil.c32</code> from <code>/usr/lib/syslinux/modules/bios/</code> into the TFTP folder, and run dnsmasq as a permanent service so it survives a restart of the server. Our Wyse came up about a minute later and reported in. (If you can borrow a screen once, changing the boot order in its setup screen also fixes this.)</p>
+
+<h2>What went wrong for us (so you can skip it)</h2>
+<ul>
+<li>The USB stick would not boot on the Wyse at all, so we switched to network boot.</li>
+<li>F12 does nothing on a Wyse 5010. Hold P.</li>
+<li>The firewall dropped the boot request from 0.0.0.0.</li>
+<li>TFTP said "Permission denied" until the files were owned by <code>nobody</code>.</li>
+<li>GRUB's network loader froze on the Wyse; PXELINUX worked.</li>
+<li>An answer file placed on the shared installer folder was ignored. Serve it over HTTP.</li>
+<li>Without progress reports we were blind for an hour. Turn on <code>reporting</code> from the start.</li>
+<li>Our disk-safety check refused to reinstall a disk our own installer had half-made.</li>
+<li>After installing, the Wyse would not start from its flash, because it only tries network boot. A tiny "boot from local disk" answer fixed it.</li>
+</ul>
+
+<footer>Embryo-Zero Backyard Data Center Corporation, Lakeland, Florida. Questions: <a href="mailto:support@embryo-zero.com">support@embryo-zero.com</a>. Ubuntu is a trademark of Canonical Ltd.; Dell and Wyse are trademarks of Dell Inc. We are not affiliated with either.</footer>
+</main>
+</body>
+</html>
